@@ -352,7 +352,8 @@ public class SDLGPURenderBackend extends RenderBackend {
         };
         PipelineCache.setSwapchainFormats(cachedSwapchainFormatArray);
         if (hasWindow()) {
-            LOG.warn("Swapchain texture format: 0x{} (12=B8G8R8A8_UNORM, 53=B8G8R8A8_SRGB, 4=R8G8B8A8_UNORM)", Integer.toHexString(cachedSwapchainFormatArray[0]));
+            LOG.warn("Swapchain texture format: 0x{} (hdrMode={}, 12=B8G8R8A8_UNORM, 53=B8G8R8A8_SRGB, 4=R8G8B8A8_UNORM, 20=R16G16B16A16_FLOAT, 15=R10G10B10A2_UNORM)",
+                Integer.toHexString(cachedSwapchainFormatArray[0]), device.getHdrMode());
         }
         pipelineStore.setBufferHandleResolver(resourceManager::getBufferHandle);
         pipelineStore.setVertexVariantResolver(shaderManager::getOrBuildVertexVariant);
@@ -470,7 +471,22 @@ public class SDLGPURenderBackend extends RenderBackend {
         if (preferred != null) {
             if (presenter != null) presenter.drain();
             publishVSyncMode(device.applyVSync(preferred));
+            refreshSwapchainFormatCache();
         }
+    }
+
+    private void refreshSwapchainFormatCache() {
+        if (!hasWindow()) return;
+        final int fmt = device.getSwapchainTextureFormat();
+        if (cachedSwapchainFormatArray != null && cachedSwapchainFormatArray[0] != fmt) {
+            cachedSwapchainFormatArray = new int[]{ fmt };
+            PipelineCache.setSwapchainFormats(cachedSwapchainFormatArray);
+            LOG.info("Swapchain texture format updated to 0x{} (hdrMode={})", Integer.toHexString(fmt), device.getHdrMode());
+        }
+    }
+
+    @Override public HdrMode getHdrMode() {
+        return device != null ? device.getHdrMode() : HdrMode.SDR;
     }
 
     @Override protected long queryRefreshPeriodNanos() {

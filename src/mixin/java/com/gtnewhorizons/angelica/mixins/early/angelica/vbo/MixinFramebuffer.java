@@ -4,10 +4,14 @@ import com.gtnewhorizon.gtnhlib.client.renderer.postprocessing.PostProcessingHel
 import com.gtnewhorizons.angelica.glsm.GLSMBlend;
 import com.gtnewhorizons.angelica.glsm.GLSMCurrentAttribs;
 import com.gtnewhorizons.angelica.glsm.GLSMDepthStencilAlpha;
+import com.gtnewhorizons.angelica.glsm.GLSMFramebuffer;
 import com.gtnewhorizons.angelica.glsm.GLSMLighting;
 import com.gtnewhorizons.angelica.glsm.GLSMMatrices;
 import com.gtnewhorizons.angelica.glsm.GLSMRasterizer;
 import com.gtnewhorizons.angelica.glsm.GLSMTextures;
+import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
+import com.gtnewhorizons.angelica.render.HdrPresentPass;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.shader.Framebuffer;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,6 +31,12 @@ public abstract class MixinFramebuffer {
      */
     @Overwrite
     public void framebufferRender(int width, int height) {
+        if (BackendManager.RENDER_BACKEND.isHdrActive()
+            && GLSMFramebuffer.getDrawFramebuffer() == 0
+            && (Object) this == Minecraft.getMinecraft().getFramebuffer()) {
+            HdrPresentPass.render(framebufferTexture, width, height);
+            return;
+        }
         GLSMBlend.glColorMask(true, true, true, false);
         GLSMDepthStencilAlpha.disableDepthTest();
         GLSMDepthStencilAlpha.glDepthMask(false);

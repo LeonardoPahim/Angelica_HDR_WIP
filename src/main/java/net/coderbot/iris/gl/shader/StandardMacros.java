@@ -93,6 +93,14 @@ public class StandardMacros {
 		if (BackendManager.RENDER_BACKEND.isSDLGPU()) {
 			define(standardDefines, "IS_ANGELICA_SDLGPU");
 		}
+		if (BackendManager.RENDER_BACKEND.isHdrActive()) {
+			define(standardDefines, "ANGELICA_HDR");
+			switch (BackendManager.RENDER_BACKEND.getHdrMode()) {
+				case SCRGB_LINEAR -> define(standardDefines, "ANGELICA_HDR_SCRGB");
+				case HDR10_PQ -> define(standardDefines, "ANGELICA_HDR_PQ");
+				default -> {}
+			}
+		}
 
 		if (DHCompat.hasRenderingEnabled()) {
 			define(standardDefines, "DISTANT_HORIZONS");

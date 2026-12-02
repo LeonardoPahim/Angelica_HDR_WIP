@@ -20,6 +20,7 @@ import com.gtnewhorizons.angelica.glsm.GLSMRasterizer;
 import com.gtnewhorizons.angelica.glsm.GLSMTextures;
 import com.gtnewhorizons.angelica.glsm.GLSMVertexInput;
 import com.gtnewhorizons.angelica.glsm.StateSet;
+import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
 import com.gtnewhorizons.angelica.glsm.profiling.Tracy;
 import com.gtnewhorizons.angelica.glsm.stacks.RetainedState;
 import com.gtnewhorizons.angelica.mixins.interfaces.GuiIngameAccessor;
@@ -53,6 +54,7 @@ public class HUDCaching {
     private static StateSet allState;
     private static GlProgram<Object> compositeProgram;
     private static int compositeVao;
+    private static int uHudBrightness = -1;
 
     private static final Tracy.ZoneId Z_CACHE_WRAP = Tracy.zoneId("hudCacheWrap", Tracy.COLOR_CLIENT);
     private static final Tracy.ZoneId Z_DRAW = Tracy.zoneId("hudDraw", Tracy.COLOR_CLIENT);
@@ -119,8 +121,24 @@ public class HUDCaching {
         compositeProgram = PanoramaRenderer.loadProgram("angelica:hud_composite", "angelica:panorama_blur", "angelica:hud_composite", ctx -> ctx);
         compositeProgram.bind();
         GLSMPrograms.glUniform1i(GLSMPrograms.glGetUniformLocation(compositeProgram.handle(), "u_Depth"), 1);
+        uHudBrightness = GLSMPrograms.glGetUniformLocation(compositeProgram.handle(), "u_HudBrightness");
+        if (uHudBrightness >= 0) {
+            GLSMPrograms.glUniform1f(uHudBrightness, 1.0f);
+        }
         compositeProgram.unbind();
         compositeVao = GLSMVertexInput.glGenVertexArrays();
+    }
+
+    private static float computeHudBrightnessScale() {
+        if (!BackendManager.RENDER_BACKEND.isHdrActive()) {
+            return 1.0f;
+        }
+        final float paperWhite = Math.max(80, AngelicaConfig.hdrPaperWhiteNits);
+        final float hudNits = Math.max(80, AngelicaConfig.hdrHudNits);
+        if (hudNits == paperWhite) {
+            return 1.0f;
+        }
+        return (float) Math.pow(hudNits / paperWhite, 1.0 / 2.4);
     }
 
     private static void composite() {
@@ -142,6 +160,9 @@ public class HUDCaching {
             GLSMTextures.glActiveTexture(GL13.GL_TEXTURE0);
             GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, framebuffer.framebufferTexture);
             compositeProgram.bind();
+            if (uHudBrightness >= 0) {
+                GLSMPrograms.glUniform1f(uHudBrightness, computeHudBrightnessScale());
+            }
             GLSMVertexInput.glBindVertexArray(compositeVao);
             GLSMDraws.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         } finally {

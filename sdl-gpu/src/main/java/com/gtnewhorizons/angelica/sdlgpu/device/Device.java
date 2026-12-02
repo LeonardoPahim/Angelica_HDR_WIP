@@ -66,6 +66,8 @@ public final class Device {
     private String driverVersion;
     private String driverInfo;
     private VSyncMode vsyncMode = VSyncMode.ON;
+    private int swapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;
+    private RenderBackend.HdrMode hdrMode = RenderBackend.HdrMode.SDR;
     private volatile Thread windowThread;
     private SDL_LogOutputFunction logCallback; // prevent GC
 
@@ -316,8 +318,57 @@ public final class Device {
             LOG.info("SDL frames-in-flight set to {}", FRAMES_IN_FLIGHT);
         }
 
+        configureInitialSwapchainComposition(window);
+
         logWindowDiagnostics(window);
         LOG.info("SDL GPU device claimed window successfully");
+    }
+
+    static RenderBackend.HdrMode selectHdrMode(Platform platform, boolean hdrRequested, boolean supportsExtendedLinear, boolean supportsHdr10Pq) {
+        if (platform != Platform.WINDOWS || !hdrRequested) {
+            return RenderBackend.HdrMode.SDR;
+        }
+        if (supportsExtendedLinear) {
+            return RenderBackend.HdrMode.SCRGB_LINEAR;
+        }
+        if (supportsHdr10Pq) {
+            return RenderBackend.HdrMode.HDR10_PQ;
+        }
+        return RenderBackend.HdrMode.SDR;
+    }
+
+    static int compositionForHdrMode(RenderBackend.HdrMode mode) {
+        return switch (mode) {
+            case SCRGB_LINEAR -> SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR;
+            case HDR10_PQ -> SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084;
+            default -> SDL_GPU_SWAPCHAINCOMPOSITION_SDR;
+        };
+    }
+
+    private void configureInitialSwapchainComposition(long window) {
+        swapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;
+        hdrMode = RenderBackend.HdrMode.SDR;
+        if (!BackendOptions.hdrRequested()) return;
+        if (Platform.get() != Platform.WINDOWS) {
+            LOG.info("HDR swapchain requested, but native HDR is currently Windows-only; using SDR");
+            return;
+        }
+        final boolean supportsScrgb = SDL_WindowSupportsGPUSwapchainComposition(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR);
+        final boolean supportsPq = SDL_WindowSupportsGPUSwapchainComposition(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084);
+        final RenderBackend.HdrMode chosen = selectHdrMode(Platform.get(), true, supportsScrgb, supportsPq);
+        if (chosen == RenderBackend.HdrMode.SDR) {
+            LOG.warn("HDR swapchain requested on Windows, but window/display does not support HDR_EXTENDED_LINEAR or HDR10_ST2084 (is Windows HDR enabled?); falling back to SDR");
+            return;
+        }
+        final int composition = compositionForHdrMode(chosen);
+        if (!SDL_SetGPUSwapchainParameters(device, window, composition, toSdl(vsyncMode))) {
+            LOG.warn("Failed to enable HDR swapchain ({}): {}; falling back to SDR", chosen, SDLError.SDL_GetError());
+            return;
+        }
+        swapchainComposition = composition;
+        hdrMode = chosen;
+        LOG.info("SDL HDR swapchain enabled: mode={}, composition={}, format=0x{}",
+            hdrMode, swapchainComposition, Integer.toHexString(SDL_GetGPUSwapchainTextureFormat(device, window)));
     }
 
     private static boolean vulkanLoaderAvailable() {
@@ -365,6 +416,8 @@ public final class Device {
             SDL_DestroyGPUDevice(device);
         }
         claimed = false;
+        swapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;
+        hdrMode = RenderBackend.HdrMode.SDR;
         imageAtomicsProbe = null;
         device = 0;
         driverName = null;
@@ -526,8 +579,8 @@ public final class Device {
         for (VSyncMode candidate : order) {
             final int sdlMode = toSdl(candidate);
             if (!SDL_WindowSupportsGPUPresentMode(device, window, sdlMode)) continue;
-            if (!SDL_SetGPUSwapchainParameters(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, sdlMode)) {
-                LOG.warn("Failed to set present mode {}: {}", candidate, SDLError.SDL_GetError());
+            if (!SDL_SetGPUSwapchainParameters(device, window, swapchainComposition, sdlMode)) {
+                LOG.warn("Failed to set present mode {} (composition={}): {}", candidate, swapchainComposition, SDLError.SDL_GetError());
                 continue;
             }
             if (candidate != order.get(0)) {
@@ -588,6 +641,10 @@ public final class Device {
     public int getSwapchainTextureFormat() {
         final long window = Display.getWindow();
         return SDL_GetGPUSwapchainTextureFormat(device, window);
+    }
+
+    public RenderBackend.HdrMode getHdrMode() {
+        return hdrMode;
     }
 
     private void installLogCallback() {

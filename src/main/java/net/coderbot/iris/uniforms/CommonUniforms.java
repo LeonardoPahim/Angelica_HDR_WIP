@@ -1,8 +1,10 @@
 package net.coderbot.iris.uniforms;
 
+import com.gtnewhorizons.angelica.config.AngelicaConfig;
 import com.gtnewhorizons.angelica.glsm.GLSMBlend;
 import com.gtnewhorizons.angelica.glsm.GLSMFog;
 import com.gtnewhorizons.angelica.glsm.GLSMTextures;
+import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
 import com.gtnewhorizons.angelica.glsm.states.BlendState;
 import com.gtnewhorizons.angelica.glsm.texture.TextureInfo;
 import com.gtnewhorizons.angelica.glsm.texture.TextureInfoCache;
@@ -155,7 +157,10 @@ public final class CommonUniforms {
 			.uniform3d(PER_FRAME, "fogColor", GLSMFog::getFogColor)
 			.uniform1f(PER_FRAME, "dhFarPlane", DHCompat::getFarPlane)
 			.uniform1f(PER_FRAME, "dhNearPlane", DHCompat::getNearPlane)
-			.uniform1i(PER_FRAME, "dhRenderDistance", DHCompat::getRenderDistance);
+			.uniform1i(PER_FRAME, "dhRenderDistance", DHCompat::getRenderDistance)
+			.uniform1b(ONCE, "hdrEnabled", () -> BackendManager.RENDER_BACKEND.isHdrActive())
+			.uniform1f(PER_FRAME, "hdrPaperWhiteNits", () -> (float) Math.max(80, AngelicaConfig.hdrPaperWhiteNits))
+			.uniform1f(PER_FRAME, "hdrPeakNits", () -> (float) Math.max(200, AngelicaConfig.hdrPeakNits));
 	}
 
     private static boolean isOnGround() {

@@ -187,6 +187,16 @@ public abstract class RenderBackend {
 
     public boolean hasSwapchainBackpressure() { return false; }
 
+    public enum HdrMode {
+        SDR,
+        SCRGB_LINEAR,
+        HDR10_PQ
+    }
+
+    public HdrMode getHdrMode() { return HdrMode.SDR; }
+
+    public final boolean isHdrActive() { return getHdrMode() != HdrMode.SDR; }
+
     public static final class GateSample {
         public long durationNanos;
         public long endNanos;

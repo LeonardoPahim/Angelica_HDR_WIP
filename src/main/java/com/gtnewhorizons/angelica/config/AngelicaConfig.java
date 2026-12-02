@@ -527,6 +527,26 @@ public class AngelicaConfig {
     @Config.RequiresMcRestart
     public static SdlGpuDriver sdlGpuDriver;
 
+    @Config.Comment("Enable native HDR swapchain output on Windows (requires SDL_GPU backend and Windows HDR enabled). -Dangelica.sdlgpu.hdr=true|false overrides this.")
+    @Config.DefaultBoolean(false)
+    @Config.RequiresMcRestart
+    public static boolean enableHdr;
+
+    @Config.Comment("Reference SDR white luminance in nits when HDR output is active.")
+    @Config.DefaultInt(200)
+    @Config.RangeInt(min = 80, max = 500)
+    public static int hdrPaperWhiteNits = 200;
+
+    @Config.Comment("Peak display luminance in nits when HDR output is active (exposed to shaders and used for peak clamping).")
+    @Config.DefaultInt(1000)
+    @Config.RangeInt(min = 200, max = 4000)
+    public static int hdrPeakNits = 1000;
+
+    @Config.Comment("HUD brightness in nits when HDR output is active.")
+    @Config.DefaultInt(200)
+    @Config.RangeInt(min = 80, max = 500)
+    public static int hdrHudNits = 200;
+
     @Config.Comment("Disables GL Error checks. Always set to false in dev env or if LWJGL debug is on. Improves performance.")
     @Config.DefaultBoolean(true)
     @Config.RequiresMcRestart

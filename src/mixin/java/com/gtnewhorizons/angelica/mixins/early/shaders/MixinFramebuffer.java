@@ -1,6 +1,7 @@
 package com.gtnewhorizons.angelica.mixins.early.shaders;
 
 import com.gtnewhorizons.angelica.glsm.GLSMTextures;
+import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
 import net.coderbot.iris.rendertarget.IRenderTargetExt;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.Framebuffer;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 @Mixin(Framebuffer.class)
@@ -28,6 +30,7 @@ public class MixinFramebuffer implements IRenderTargetExt {
     @Unique public int iris$depthTextureId = -1;
 
     @Shadow public boolean useDepth;
+    @Shadow public int framebufferTexture;
 
 
     @Inject(method = "deleteFramebuffer()V", at = @At(value="INVOKE", target="Lnet/minecraft/client/shader/Framebuffer;unbindFramebuffer()V", shift = At.Shift.AFTER))
@@ -65,9 +68,14 @@ public class MixinFramebuffer implements IRenderTargetExt {
         return false;
     }
 
-    // Uses a depth texture instead of a depth buffer
+    // Uses a depth texture instead of a depth buffer, and promotes the main FBO color attachment to RGBA16F when HDR is active.
     @Inject(method = "createFramebuffer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/shader/Framebuffer;framebufferClear()V", shift = At.Shift.BEFORE, ordinal = 1), require = 1)
     private void iris$createDepthTexture(int width, int height, CallbackInfo ci) {
+        if (BackendManager.RENDER_BACKEND.isHdrActive() && this.useDepth && (Object) this.getClass() == Framebuffer.class && this.framebufferTexture > 0) {
+            GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, this.framebufferTexture);
+            GLSMTextures.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, height, 0, GL11.GL_RGBA, GL30.GL_HALF_FLOAT, (ByteBuffer) null);
+            OpenGlHelper.func_153188_a(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, this.framebufferTexture, 0);
+        }
         if(this.useDepth) {
             this.iris$depthTextureId = GLSMTextures.glGenTextures();
             GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, this.iris$depthTextureId);
