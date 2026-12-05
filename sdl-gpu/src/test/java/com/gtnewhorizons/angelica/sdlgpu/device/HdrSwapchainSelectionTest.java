@@ -25,6 +25,11 @@ class HdrSwapchainSelectionTest {
     }
 
     @Test
+    void disabledWindowsDisplayHdrAlwaysUsesSdr() {
+        assertEquals(HdrMode.SDR, selectHdrMode(Platform.WINDOWS, true, false, true, true));
+    }
+
+    @Test
     void windowsPrefersExtendedLinearOverPq() {
         assertEquals(HdrMode.SCRGB_LINEAR, selectHdrMode(Platform.WINDOWS, true, true, true));
         assertEquals(HdrMode.SCRGB_LINEAR, selectHdrMode(Platform.WINDOWS, true, true, false));

@@ -325,7 +325,11 @@ public final class Device {
     }
 
     static RenderBackend.HdrMode selectHdrMode(Platform platform, boolean hdrRequested, boolean supportsExtendedLinear, boolean supportsHdr10Pq) {
-        if (platform != Platform.WINDOWS || !hdrRequested) {
+        return selectHdrMode(platform, hdrRequested, true, supportsExtendedLinear, supportsHdr10Pq);
+    }
+
+    static RenderBackend.HdrMode selectHdrMode(Platform platform, boolean hdrRequested, boolean displayHdrEnabled, boolean supportsExtendedLinear, boolean supportsHdr10Pq) {
+        if (platform != Platform.WINDOWS || !hdrRequested || !displayHdrEnabled) {
             return RenderBackend.HdrMode.SDR;
         }
         if (supportsExtendedLinear) {
@@ -353,22 +357,46 @@ public final class Device {
             LOG.info("HDR swapchain requested, but native HDR is currently Windows-only; using SDR");
             return;
         }
+        final int winProps = SDL_GetWindowProperties(window);
+        final boolean displayHdrEnabled = winProps != 0 && SDLProperties.SDL_GetBooleanProperty(winProps, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+        final float sdrWhiteLevel = winProps != 0 ? SDLProperties.SDL_GetFloatProperty(winProps, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1.0f) : 1.0f;
+        final float hdrHeadroom = winProps != 0 ? SDLProperties.SDL_GetFloatProperty(winProps, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f) : 1.0f;
         final boolean supportsScrgb = SDL_WindowSupportsGPUSwapchainComposition(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR);
         final boolean supportsPq = SDL_WindowSupportsGPUSwapchainComposition(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084);
-        final RenderBackend.HdrMode chosen = selectHdrMode(Platform.get(), true, supportsScrgb, supportsPq);
+        LOG.info("Window HDR probe: driver={}, displayHdrEnabled={}, sdrWhiteLevel={} ({} nits), hdrHeadroom={}, supportsScrgb={}, supportsPq={}",
+            driverName, displayHdrEnabled, sdrWhiteLevel, Math.round(sdrWhiteLevel * 80.0f), hdrHeadroom, supportsScrgb, supportsPq);
+        final RenderBackend.HdrMode chosen = selectHdrMode(Platform.get(), true, displayHdrEnabled, supportsScrgb, supportsPq);
         if (chosen == RenderBackend.HdrMode.SDR) {
-            LOG.warn("HDR swapchain requested on Windows, but window/display does not support HDR_EXTENDED_LINEAR or HDR10_ST2084 (is Windows HDR enabled?); falling back to SDR");
+            LOG.warn("HDR swapchain requested on Windows, but display HDR is unavailable (displayHdrEnabled={}, supportsScrgb={}, supportsPq={}); falling back to SDR",
+                displayHdrEnabled, supportsScrgb, supportsPq);
             return;
         }
-        final int composition = compositionForHdrMode(chosen);
-        if (!SDL_SetGPUSwapchainParameters(device, window, composition, toSdl(vsyncMode))) {
-            LOG.warn("Failed to enable HDR swapchain ({}): {}; falling back to SDR", chosen, SDLError.SDL_GetError());
-            return;
-        }
-        swapchainComposition = composition;
+        // Keep the swapchain in SDR during startup splash (which draws raw sRGB directly to splashTarget)
+        // and switch the swapchain to HDR once splash completes.
         hdrMode = chosen;
-        LOG.info("SDL HDR swapchain enabled: mode={}, composition={}, format=0x{}",
-            hdrMode, swapchainComposition, Integer.toHexString(SDL_GetGPUSwapchainTextureFormat(device, window)));
+        LOG.info("SDL HDR mode selected (deferred until splash completes): mode={}, targetComposition={}",
+            hdrMode, compositionForHdrMode(chosen));
+    }
+
+    public boolean hasPendingHdrSwapchainActivation() {
+        return device != 0 && claimed && hdrMode != RenderBackend.HdrMode.SDR && swapchainComposition != compositionForHdrMode(hdrMode);
+    }
+
+    public boolean activateHdrSwapchainIfNeeded() {
+        if (!hasPendingHdrSwapchainActivation()) return false;
+        final int desired = compositionForHdrMode(hdrMode);
+        final long window = Display.getWindow();
+        if (window == 0) return false;
+        if (!SDL_SetGPUSwapchainParameters(device, window, desired, toSdl(vsyncMode))) {
+            LOG.warn("Failed to activate HDR swapchain ({}): {}; falling back to SDR", hdrMode, SDLError.SDL_GetError());
+            hdrMode = RenderBackend.HdrMode.SDR;
+            swapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;
+            return false;
+        }
+        swapchainComposition = desired;
+        LOG.info("SDL HDR swapchain activated: driver={}, mode={}, composition={}, format=0x{}",
+            driverName, hdrMode, swapchainComposition, Integer.toHexString(SDL_GetGPUSwapchainTextureFormat(device, window)));
+        return true;
     }
 
     private static boolean vulkanLoaderAvailable() {

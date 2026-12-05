@@ -44,14 +44,12 @@ void main() {
         ? (sampled * u_PaperWhiteScale)
         : (srgbToLinear(sampled) * u_PaperWhiteScale);
 
-    // Clamp to [0, peak] in scRGB units (1.0 = 80 nits)
-    linear709 = clamp(linear709, vec3(0.0), vec3(u_PeakScale));
-
     if (u_OutputMode == 1) {
-        vec3 linear2020 = max(REC709_TO_REC2020 * linear709, vec3(0.0));
+        vec3 linear2020 = clamp(REC709_TO_REC2020 * linear709, vec3(0.0), vec3(u_PeakScale));
         vec3 pq = linearToPQ(clamp(linear2020 * (80.0 / 10000.0), vec3(0.0), vec3(1.0)));
         fragColor = vec4(pq, 1.0);
     } else {
-        fragColor = vec4(linear709, 1.0);
+        // Preserve negative scRGB components for wide-gamut (P3/Rec.2020) colors
+        fragColor = vec4(clamp(linear709, vec3(-u_PeakScale), vec3(u_PeakScale)), 1.0);
     }
 }

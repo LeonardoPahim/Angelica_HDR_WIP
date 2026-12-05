@@ -475,12 +475,21 @@ public class SDLGPURenderBackend extends RenderBackend {
         }
     }
 
+    private void activateHdrSwapchainIfNeeded() {
+        if (!hasWindow() || device == null || !device.hasPendingHdrSwapchainActivation()) return;
+        if (presenter != null) presenter.drain();
+        if (device.activateHdrSwapchainIfNeeded()) {
+            refreshSwapchainFormatCache();
+        }
+    }
+
     private void refreshSwapchainFormatCache() {
         if (!hasWindow()) return;
         final int fmt = device.getSwapchainTextureFormat();
         if (cachedSwapchainFormatArray != null && cachedSwapchainFormatArray[0] != fmt) {
             cachedSwapchainFormatArray = new int[]{ fmt };
             PipelineCache.setSwapchainFormats(cachedSwapchainFormatArray);
+            frameManager.destroyFinalTarget();
             LOG.info("Swapchain texture format updated to 0x{} (hdrMode={})", Integer.toHexString(fmt), device.getHdrMode());
         }
     }
@@ -709,7 +718,10 @@ public class SDLGPURenderBackend extends RenderBackend {
     @Override public void onFrameBegin() {
         if (shutdown) return;
         if (splashTeardownPending) finishSplash();
-        if (GLStateManager.isSplashComplete()) applyPendingVSync();
+        if (GLStateManager.isSplashComplete()) {
+            activateHdrSwapchainIfNeeded();
+            applyPendingVSync();
+        }
         final boolean wasActive = frameManager.isFrameActive();
         if (wasActive) flushAndSubmitMidFrame();
         frameManager.beginFrame();

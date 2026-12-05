@@ -11,6 +11,8 @@ import com.gtnewhorizons.angelica.glsm.GLSMTextures;
 import com.gtnewhorizons.angelica.glsm.GLSMVertexInput;
 import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
 import com.gtnewhorizons.angelica.glsm.backend.RenderBackend;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.embeddedt.embeddium.impl.gl.shader.GlProgram;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -21,6 +23,8 @@ import org.lwjgl.opengl.GL30;
  * HDR swapchain (scRGB linear Rec.709 or HDR10 Rec.2020 ST.2084 PQ).
  */
 public final class HdrPresentPass {
+
+    private static final Logger LOG = LogManager.getLogger("Angelica-HDR");
 
     private static GlProgram<Object> presentProgram;
     private static int presentVao;
@@ -47,6 +51,8 @@ public final class HdrPresentPass {
         uInputIsLinearHdr = GLSMPrograms.glGetUniformLocation(handle, "u_InputIsLinearHdr");
         presentProgram.unbind();
         presentVao = GLSMVertexInput.glGenVertexArrays();
+        LOG.info("HdrPresentPass initialized: mode={}, uOutputMode={}, uPaperWhiteScale={}, uPeakScale={}, uInputIsLinearHdr={}",
+            BackendManager.RENDER_BACKEND.getHdrMode(), uOutputMode, uPaperWhiteScale, uPeakScale, uInputIsLinearHdr);
     }
 
     public static void render(int framebufferTexture, int width, int height) {
@@ -58,7 +64,7 @@ public final class HdrPresentPass {
         final int prevVao = GLSMQueries.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         final int prevActiveTex = GLSMTextures.getActiveTextureUnit();
 
-        GLSMBlend.glColorMask(true, true, true, false);
+        GLSMBlend.glColorMask(true, true, true, true);
         GLSMDepthStencilAlpha.disableDepthTest();
         GLSMDepthStencilAlpha.glDepthMask(false);
         GLSMDepthStencilAlpha.disableAlphaTest();

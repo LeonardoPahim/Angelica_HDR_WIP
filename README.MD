@@ -35,6 +35,15 @@ Optional, OpenGL is the default
 * Falls back to OpenGL when no device can be created
 * Vulkan on macOS via MoltenVK from the optional `angelica-moltenvk` jar
 
+## HDR Output (Windows, WIP)
+Requires the SDL GPU backend (`S:renderBackend=SDL_GPU`, Vulkan recommended for Iris shaderpacks), `B:enableHdr=true` in `config/angelica-modules.cfg`, and Windows HDR enabled on your display.
+* Exposes both Angelica HDR defines/uniforms (`ANGELICA_HDR`, `hdrPaperWhiteNits`, `hdrPeakNits`) and compatibility aliases for [rrtt217's Shaders + HDR](https://github.com/rrtt217/Minecraft-HDR-Mod) (`HDR_MOD_INSTALLED`, `HDR_ENABLED`, `HDR_MOD_VERSION`, `HdrGameMinimumBrightness`, `HdrGamePeakBrightness`, `HdrGamePaperWhiteBrightness`, `HdrUIBrightness`).
+* **Tested compatible HDR shaderpacks (Vulkan + scRGB):**
+  * [Complementary Reimagined HDR](https://github.com/rrtt217/ComplementaryReimagined-hdr/tree/hdr-clean) (BT.709)
+  * [Photon HDR](https://github.com/rrtt217/photon/tree/hdr-clean) (BT.2020 wide color gamut)
+  * [Bliss HDR](https://github.com/XgarhontX/Bliss-Shader-hdr/tree/hdr-clean) (BT.709)
+* More HDR-patched packs can be found on the [Minecraft HDR Mod Shaderpacks Wiki](https://github.com/rrtt217/Minecraft-HDR-Mod/wiki/HDR-Shaderpacks) (note: `Revelation` currently hangs on SDL GPU due to compute/storage-texture usage).
+
 ## Core Profile
 Targets GL 3.3+ core profile
 * FFP emulation via generated GLSL shaders

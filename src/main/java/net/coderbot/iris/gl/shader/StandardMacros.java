@@ -95,6 +95,10 @@ public class StandardMacros {
 		}
 		if (BackendManager.RENDER_BACKEND.isHdrActive()) {
 			define(standardDefines, "ANGELICA_HDR");
+			// Compatibility macros for rrtt217's Shaders + HDR shaderpacks
+			define(standardDefines, "HDR_MOD_INSTALLED");
+			define(standardDefines, "HDR_ENABLED");
+			define(standardDefines, "HDR_MOD_VERSION", "2.5.2");
 			switch (BackendManager.RENDER_BACKEND.getHdrMode()) {
 				case SCRGB_LINEAR -> define(standardDefines, "ANGELICA_HDR_SCRGB");
 				case HDR10_PQ -> define(standardDefines, "ANGELICA_HDR_PQ");
