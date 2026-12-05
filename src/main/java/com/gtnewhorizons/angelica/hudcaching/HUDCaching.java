@@ -130,15 +130,9 @@ public class HUDCaching {
     }
 
     private static float computeHudBrightnessScale() {
-        if (!BackendManager.RENDER_BACKEND.isHdrActive()) {
-            return 1.0f;
-        }
-        final float paperWhite = Math.max(80, AngelicaConfig.hdrPaperWhiteNits);
-        final float hudNits = Math.max(80, AngelicaConfig.hdrHudNits);
-        if (hudNits == paperWhite) {
-            return 1.0f;
-        }
-        return (float) Math.pow(hudNits / paperWhite, 1.0 / 2.4);
+        // Unified HDR UI brightness is applied in HdrPresentPass (1.0 sRGB = hdrHudNits),
+        // so cached HUD pixels should not be scaled a second time here.
+        return 1.0f;
     }
 
     private static void composite() {

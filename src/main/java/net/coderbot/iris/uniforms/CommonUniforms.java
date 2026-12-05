@@ -165,7 +165,7 @@ public final class CommonUniforms {
 			.uniform1f(PER_FRAME, "HdrGameMinimumBrightness", () -> 0.0f)
 			.uniform1f(PER_FRAME, "HdrGamePeakBrightness", () -> (float) Math.max(200, AngelicaConfig.hdrPeakNits))
 			.uniform1f(PER_FRAME, "HdrGamePaperWhiteBrightness", () -> (float) Math.max(80, AngelicaConfig.hdrPaperWhiteNits))
-			.uniform1f(PER_FRAME, "HdrUIBrightness", () -> (float) Math.max(80, AngelicaConfig.hdrPaperWhiteNits));
+			.uniform1f(PER_FRAME, "HdrUIBrightness", () -> (float) Math.max(80, AngelicaConfig.hdrHudNits));
 	}
 
     private static boolean isOnGround() {

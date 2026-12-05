@@ -236,6 +236,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private final boolean shouldRenderPrepareBeforeShadow;
 	private final boolean oldLighting;
 	private final boolean allowConcurrentCompute;
+	private final boolean managesHdrUiScaling;
 	private final OptionalInt forcedShadowRenderDistanceChunks;
 	private final CloudSetting dhCloudSetting;
 	private Pass current = null;
@@ -372,6 +373,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			this.renderTargets.setParityState(parityState);
 
 			this.sunPathRotation = programs.getPackDirectives().getSunPathRotation();
+			this.managesHdrUiScaling = detectHdrUiScaling(programs);
 
 			PackShadowDirectives shadowDirectives = programs.getPackDirectives().getShadowDirectives();
 
@@ -2884,6 +2886,72 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				Iris.ShaderTransformExecutor.submitTracked(() -> TransformPatcher.patchCompute(name, src, TextureStage.GBUFFERS_AND_SHADOW, tm));
 			}
 		}
+	}
+
+	@Override
+	public boolean managesHdrUiScaling() {
+		return managesHdrUiScaling;
+	}
+
+	private static boolean detectHdrUiScaling(ProgramSet programs) {
+		if (programs == null) return false;
+		if (programs.getCompositeFinal().filter(ProgramSource::isValid)
+			.flatMap(ProgramSource::getFragmentSource)
+			.map(DeferredWorldRenderingPipeline::hasUncommentedIdentifierHdrUiBrightness)
+			.orElse(false)) {
+			return true;
+		}
+		for (ProgramSource src : programs.getComposite()) {
+			if (src != null && src.isValid() && src.getFragmentSource()
+				.map(DeferredWorldRenderingPipeline::hasUncommentedIdentifierHdrUiBrightness)
+				.orElse(false)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasUncommentedIdentifierHdrUiBrightness(String source) {
+		if (source == null || !source.contains("HdrUIBrightness")) return false;
+		final int len = source.length();
+		boolean inBlockComment = false;
+		int i = 0;
+		while (i < len) {
+			final char c = source.charAt(i);
+			if (inBlockComment) {
+				if (c == '*' && i + 1 < len && source.charAt(i + 1) == '/') {
+					inBlockComment = false;
+					i += 2;
+				} else {
+					i++;
+				}
+				continue;
+			}
+			if (c == '/' && i + 1 < len) {
+				final char next = source.charAt(i + 1);
+				if (next == '/') {
+					final int nl = source.indexOf('\n', i + 2);
+					if (nl < 0) break;
+					i = nl + 1;
+					continue;
+				}
+				if (next == '*') {
+					inBlockComment = true;
+					i += 2;
+					continue;
+				}
+			}
+			if (c == 'H' && source.startsWith("HdrUIBrightness", i)) {
+				final boolean startOk = i == 0 || !Character.isJavaIdentifierPart(source.charAt(i - 1));
+				final int end = i + "HdrUIBrightness".length();
+				final boolean endOk = end >= len || !Character.isJavaIdentifierPart(source.charAt(end));
+				if (startOk && endOk) {
+					return true;
+				}
+			}
+			i++;
+		}
+		return false;
 	}
 
 }

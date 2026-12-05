@@ -532,9 +532,9 @@ public class AngelicaConfig {
     @Config.RequiresMcRestart
     public static boolean enableHdr;
 
-    @Config.Comment("Reference SDR white luminance in nits when HDR output is active.")
+    @Config.Comment("Reference SDR white luminance for the 3D world in nits when HDR output is active.")
     @Config.DefaultInt(200)
-    @Config.RangeInt(min = 80, max = 500)
+    @Config.RangeInt(min = 80, max = 800)
     public static int hdrPaperWhiteNits = 200;
 
     @Config.Comment("Peak display luminance in nits when HDR output is active (exposed to shaders and used for peak clamping).")
@@ -542,9 +542,9 @@ public class AngelicaConfig {
     @Config.RangeInt(min = 200, max = 4000)
     public static int hdrPeakNits = 1000;
 
-    @Config.Comment("HUD brightness in nits when HDR output is active.")
+    @Config.Comment("Unified UI and HUD brightness in nits when HDR output is active (controls HUD, inventories, and menus independently of hdrPaperWhiteNits).")
     @Config.DefaultInt(200)
-    @Config.RangeInt(min = 80, max = 500)
+    @Config.RangeInt(min = 80, max = 800)
     public static int hdrHudNits = 200;
 
     @Config.Comment("Disables GL Error checks. Always set to false in dev env or if LWJGL debug is on. Improves performance.")

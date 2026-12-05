@@ -12,12 +12,12 @@ S:sdlGpuDriver=AUTO
 B:enableHdr=true
 ```
 
-Optional luminance settings in `config/angelica-modules.cfg`:
+Optional luminance settings in `config/angelica-modules.cfg` (adjustable live in Mod Options):
 
 ```
-I:hdrPaperWhiteNits=200
-I:hdrPeakNits=1000
-I:hdrHudNits=200
+I:hdrPaperWhiteNits=200  # 3D world paper white (80-800 nits)
+I:hdrPeakNits=1000       # Peak HDR highlight ceiling (200-4000 nits)
+I:hdrHudNits=200         # Unified UI & HUD brightness (80-800 nits)
 ```
 
 ## Compatible HDR Shaderpacks

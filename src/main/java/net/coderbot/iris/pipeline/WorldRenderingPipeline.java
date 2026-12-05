@@ -74,4 +74,9 @@ public interface WorldRenderingPipeline {
 
 	boolean hasFeature(FeatureFlags flag);
 	Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> getTextureMap();
+
+	/** Returns true when the active shaderpack scales its output by HdrGamePaperWhiteBrightness / HdrUIBrightness. */
+	default boolean managesHdrUiScaling() {
+		return false;
+	}
 }

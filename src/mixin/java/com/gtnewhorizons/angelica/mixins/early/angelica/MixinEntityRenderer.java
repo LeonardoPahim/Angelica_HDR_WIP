@@ -3,6 +3,7 @@ package com.gtnewhorizons.angelica.mixins.early.angelica;
 import com.gtnewhorizons.angelica.compat.mojang.Camera;
 import com.gtnewhorizons.angelica.experimental.surround.Surround;
 import com.gtnewhorizons.angelica.mixins.interfaces.EntityRendererAccessor;
+import com.gtnewhorizons.angelica.render.HdrPresentPass;
 import com.gtnewhorizons.angelica.rendering.RenderingState;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import jss.notfine.core.Settings;
@@ -43,6 +44,13 @@ public abstract class MixinEntityRenderer implements EntityRendererAccessor {
     @Surround.Finally
     private void angelica$endWorldRendering(@Surround.Carry boolean renderingWorld) {
         RenderingState.INSTANCE.setRenderingWorld(renderingWorld);
+    }
+
+    @Inject(
+        method = "updateCameraAndRender",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/EntityRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
+    private void angelica$applyHdrWorldBrightness(float partialTicks, CallbackInfo ci) {
+        HdrPresentPass.applyWorldBrightnessIfNeeded();
     }
 
     @Inject(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ActiveRenderInfo;updateRenderInfo(Lnet/minecraft/entity/player/EntityPlayer;Z)V", shift = At.Shift.AFTER))
